@@ -1,0 +1,59 @@
+# Builds the SD card files of this fork of Melodee by Kerem Kilic (Ellic Studio): release.sh on an ARM machine, with
+# every test it runs. The run's page has the result under Artifacts.
+#
+# A release is signed, and Melodee installs an update only when its signature fits the public key it was built with
+# (src/melodee/shell/update.h). This build makes a key pair of its own and throws the private half away with the
+# machine, so it is installed by hand on the card and takes no update from the card or the web page.
+name: Build SD card files
+
+on:
+  push:
+    branches: [feature/stacked-patterns]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: BuildSdCard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  BuildSdCard:
+    name: Build SD card files
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    env:
+      ReleaseVersion: v0.10.5-stack${{ github.run_number }}
+      MELODEE_SIGNING_KEY: ${{ github.workspace }}/../ReleaseSigningKey.pem
+      MELODEE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - name: Get the source with its base and core
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Make a signing key for this build
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$MELODEE_SIGNING_KEY"
+          PublicKeyLine="$(openssl pkey -in "$MELODEE_SIGNING_KEY" -pubout | sed -n 2p)"
+          sed -i -E "s|^    \"MCowBQYDK2Vw[^\"]*\\\\n\"|    \"${PublicKeyLine}\\\\n\"|" src/melodee/shell/update.h
+          grep -qF "$PublicKeyLine" src/melodee/shell/update.h
+
+      - name: Build, test and package
+        run: ./release.sh "$ReleaseVersion" --allow-dirty
+
+      - name: Unpack the release, so the download holds the card's files
+        run: |
+          mkdir SdCardFiles
+          unzip -q "dist/Melodee-MPC-Sample-$ReleaseVersion.zip" -d SdCardFiles
+          test -f SdCardFiles/autorun.sh && test -d SdCardFiles/autorun
+
+      - name: Keep the SD card files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Melodee-SD-Card-${{ env.ReleaseVersion }}
+          path: SdCardFiles
+          if-no-files-found: error
+          retention-days: 30

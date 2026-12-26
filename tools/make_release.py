@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "base"
 PACKAGE = "autorun/melodee"
 SETUP_LOG = "/run/melodee-sd.log"
-SOURCE_URL = "https://github.com/keremimo/melodee-sample"
+SOURCE_URL = os.environ.get("MELODEE_SOURCE_URL", "https://github.com/keremimo/melodee-sample")  # a fork names its own
 SIGNING_KEY = Path(os.environ.get("MELODEE_SIGNING_KEY", Path.home() / ".config/melodee/release-signing.pem"))
 LIST = f"{PACKAGE}/RELEASE.sha256"
 # Firmware 1.4's autorun, at the card's top. Out of the signed list: the update installer of releases before it
