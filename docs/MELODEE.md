@@ -428,7 +428,11 @@ beat; the meters show the mix.
   octave on −/+; Shift + K3 transposes the pads −12..+12 (kept with the
   track). Push opens Edit. The layout is each track's own; the key is the
   project's.
-- **Prog** (K3's last layout, model/progression.h): each pad plays one chord
+- **Major Pairs** (K3, model/scales.h `MajorPairsStep()`): the project root's
+  major scale whatever the scale, two notes a row up the left half of the
+  pads and on up the right half from the octave (R0 R1 R7 R8 along the
+  bottom, R6 R7 R13 R14 along the top). Chords stack in that key.
+- **Prog** (K3, model/progression.h): each pad plays one chord
   of the track's progression, an MPC 3 `.progression` file (JSON; read and
   written by shell/progression_file.cpp), 48 chords at most on banks A–C
   (Pad Bank, bank lights). Pads show the chord's short name (C#m9; a slash
@@ -443,12 +447,12 @@ beat; the meters show the mix.
   own files and folders sit at the top, beside Progressions and Expansions; K1 KEY moves every chord (−6..+5 semitones, names
   follow), K2 VOICING File / Close / Open / Spread, −/+ the octave (OCT 2
   plays the file's notes). A chord holds up to eight notes
-  (`notes_per_step`). Storing: on Scale, Chromatic or Chords with pads held,
+  (`notes_per_step`). Storing: on Scale, Chromatic, Chords or Major Pairs with pads held,
   B2 STORE takes the held keys, turns the layout to Prog and the next pad
   takes them (B1 BACK cancels); the progression is saved as
   Melodee/Progressions/<file>.progression (a new one Mine N). The project
   keeps each track's progression, key and voicing (PROG section).
-- **Drums** (K3's last layout): a drum plug-in's or MIDI drum machine's pads
+- **Drums** (K3): a drum plug-in's or MIDI drum machine's pads
   play as a kit's, notes 36 up whatever the key, octave or transpose: pad 1
   of bank A is 36 (the MPC's and Ableton's drum-rack notes), pad n of the
   bank in view 36 + 16 × bank + n, banks A–D (to 99) on Pad Bank or −/+, lit
@@ -653,6 +657,19 @@ hold to steer, Shift + Seq to zoom in**.
   back to the page under it. B1–B3 on all three are PATTERNS, ROLL,
   MOTION. Song is Shift + Pad 12, as printed; again on Song closes it (Song
   keeps its own keys).
+- **Stacked patterns** (model/PatternStack.h): a track plays up to seven
+  patterns with its main one (`Track::pattern`, the one in hand), each round
+  its own length. Seq held + 16 Levels turns `UiState::StackPads` on or off:
+  the pattern pads (Seq held, Patterns) then add a pattern or take it out on
+  the next bar (shell/seq_layer.cpp `ToggleStacked()`), and Seq + Seq Record
+  takes over what plays. Off, a pad of the stack takes that pattern in hand
+  with nothing heard of it, any other plays alone. One Command::Stack carries
+  main and stack; the engine keeps a layer's start, held note and trig
+  conditions apart and trades them with the slot's while it plays
+  (`EngineHost::PlayStackedNotes()`). A sequence keeps the stack with its
+  pattern (`Track::SceneStacks`; STAK in the file). Follow actions, chains,
+  kept punches, a MIDI program, prints, song clips and exports are the main
+  pattern's; on a frozen track the stacked ones play on its engine.
 - **Seq held**, on any page, is the Sequence layer. A track has 128
   patterns, eight banks of sixteen (A–H, as the MPC's 128 sequences). The
   pads light at once as the track's patterns in the bank in view (playing

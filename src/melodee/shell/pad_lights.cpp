@@ -203,6 +203,7 @@ Look keys_base(const PadScene& s, unsigned pad) {
         if (!chord.used()) return {};
         return chord.root ? track(selected_index(s), mid) : white(dim);
     }
+    if (t.layout == PadLayout::MajorPairs) return pad_note(s.project, t, pad).root ? track(selected_index(s), mid) : white(dim); // every pad in its own key
     if (t.layout == PadLayout::Chords) // a held pad's chord: its other notes white Full, as the pad held
         for (unsigned h = 0; h < 16; ++h) {
             if (h == pad || !held(s, h)) continue;
@@ -476,6 +477,9 @@ Look seq_look(const PadScene& s, unsigned pad) {
     if (ui.pattern_held == int(n)) return white(full); // tap another to copy it there
     if (s.freeze && (*s.freeze)[at].frozen() && (*s.freeze)[at].plays(n) && notes) return white(on ? full : dim); // a frozen pattern
     if (on) return track(at, full);
+    const bool Wanted = !t.off && StackContains(t.StackedPatterns, n), Sounding = rolling && !(s.host.stopped_tracks() >> at & 1) && StackContains(s.host.StackedPatternsOf(at), n);
+    if (rolling && Wanted != Sounding && t.pattern != n) return blink(s.now, blink_ms) ? track(at, mid) : track(at, faint); // stacked: comes or goes on the bar
+    if (Wanted && t.pattern != n) return track(at, mid); // plays with the one in hand
     if (rolling && t.pattern == n) return blink(s.now, blink_ms) ? track(at, full) : track(at, faint); // waits for the bar
     return notes ? track(at, dim) : Look {};
 }

@@ -8647,6 +8647,25 @@ void pad_lights() {
     CHECK(is(0, Hue::White, 4) && is(2, Hue::White, 4) && is(4, Hue::White, 4) && is(6, Hue::White, 4) && is(1, Hue::White, 2)
           && is(7, Hue::Track, 3));
     ui.held_pads = 0;
+    // Major Pairs: its roots (pads 1, 3, 14 and 16) in the track's colour, every other pad in the key.
+    project->tracks[0].layout = PadLayout::MajorPairs; project->scale = 1; light({});
+    for (unsigned Pad = 0; Pad < 16; ++Pad)
+        CHECK(Pad == 0 || Pad == 2 || Pad == 13 || Pad == 15 ? is(Pad, Hue::Track, 3) : is(Pad, Hue::White, 2));
+    project->scale = 0;
+    {   // Stacked patterns on Patterns: the one in hand Full, one that plays with it Mid, another with notes Dim. The pads
+        // chip says what they do.
+        const auto PageBefore = ui.page;
+        ui.page = PageId::Patterns;
+        const auto PatternsBefore = bank->at[0];
+        for (unsigned PatternIndex : {0u, 1u, 2u}) { bank->at[0][PatternIndex] = {}; put(bank->at[0][PatternIndex], 0, 60, 100); }
+        AddToStack(project->tracks[0].StackedPatterns, 1);
+        light({});
+        CHECK(is(0, Hue::Track, 4) && is(1, Hue::Track, 3) && is(2, Hue::Track, 2));
+        CHECK(std::string(pad_job(*project, ui)) == "PATTERNS");
+        ui.StackPads = true;
+        CHECK(std::string(pad_job(*project, ui)) == "STACK");
+        ui.StackPads = false; project->tracks[0].StackedPatterns = {}; bank->at[0] = PatternsBefore; ui.page = PageBefore;
+    }
     project->tracks[0].layout = PadLayout::Scale;
     auto input = ui.settings.input; // Record with the synth as its source: its keys, as on its own pages
     ui.settings.input.source = InputSource::Track; ui.settings.input.track = 0;

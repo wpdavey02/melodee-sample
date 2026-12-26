@@ -358,6 +358,7 @@ struct UiState {
     // sheet stays away until Seq is let go). Each track's editor last open (0 none yet, then 1 + EditorKind).
     bool seq_held = false, seq_used = false, seq_left = false;
     uint32_t seq_down = 0;
+    bool StackPads = false; // Seq + 16 Levels: the pattern pads put patterns together (model/PatternStack.h) in place of launching one
     std::array<uint8_t, track_count> seq_editor {};
     uint8_t warp_stretch = 0;   // Shift + Pad 15: the Follow how (Beats or Tones) Time stretch goes back to
     // Chop (parity phase 5): the last pad's region cut into slices.

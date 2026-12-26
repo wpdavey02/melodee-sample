@@ -323,6 +323,13 @@ public:
     // sequence in hand (not while the song plays); true when that sequence kept nothing before. pick_off(): the track
     // off (on the next bar while playing), kept so; track_off(): off without keeping (a sequence launch).
     bool pick(unsigned track, unsigned pattern);
+    // Stacked patterns (model/PatternStack.h): the track's main pattern and those stacked on it, from the next bar (one
+    // that plays already goes on, or all start over with `FromTheTop`); PickStack() keeps them in the sequence in hand
+    // too, as pick() does. PickAlone(): a pattern launched by hand in place of all the track plays.
+    void LaunchStack(unsigned TrackIndex, unsigned MainPattern, const PatternStack& Stack, bool FromTheTop);
+    bool PickStack(unsigned TrackIndex, unsigned MainPattern, const PatternStack& Stack, bool FromTheTop);
+    bool PickAlone(unsigned TrackIndex, unsigned PatternIndex);
+    void PrepareLaunch(unsigned TrackIndex, unsigned PatternIndex); // what any launch does to the track, before the audio thread hears of it
     bool pick_off(unsigned track);
     void track_off(unsigned track);
     bool keep(unsigned track, int target); // target: a pattern or scene_stops

@@ -25,9 +25,10 @@ bool Context::keep(unsigned t, int target) {
     if (host.song_playing()) return false; // the song plays the tracks: nothing is kept
     const unsigned n = project.scene % pattern_count;
     std::array<uint8_t, track_count> before {};
-    for (unsigned k = 0; k < track_count; ++k) before[k] = project.tracks[k].in_scene[n];
+    std::array<PatternStack, track_count> StacksBefore {};
+    for (unsigned k = 0; k < track_count; ++k) { before[k] = project.tracks[k].in_scene[n]; StacksBefore[k] = project.tracks[k].SceneStacks[n]; }
     bool first = keep_pick(project, n, t % track_count, target, stopped_now());
-    for (unsigned k = 0; k < track_count; ++k) dirty |= project.tracks[k].in_scene[n] != before[k];
+    for (unsigned k = 0; k < track_count; ++k) dirty |= project.tracks[k].in_scene[n] != before[k] || project.tracks[k].SceneStacks[n] != StacksBefore[k];
     return first;
 }
 
@@ -46,6 +47,26 @@ void Context::keep_mute(unsigned t, bool on) {
 bool Context::pick(unsigned t, unsigned p) {
     launch(t, p);
     return keep(t, int(p % pattern_count));
+}
+
+void Context::LaunchStack(unsigned TrackIndex, unsigned MainPattern, const PatternStack& Stack, bool FromTheTop) {
+    TrackIndex %= track_count;
+    PrepareLaunch(TrackIndex, MainPattern);
+    auto& Launched = project.tracks[TrackIndex];
+    if (Launched.StackedPatterns != Stack) dirty = true;
+    Launched.StackedPatterns = Stack;
+    send(StackCommand(TrackIndex, MainPattern, Stack, FromTheTop));
+    if (ui.recording && host.song_playing()) record_launch(TrackIndex, Launched.pattern); // a clip is one pattern: the main one
+}
+
+bool Context::PickStack(unsigned TrackIndex, unsigned MainPattern, const PatternStack& Stack, bool FromTheTop) {
+    LaunchStack(TrackIndex, MainPattern, Stack, FromTheTop);
+    return keep(TrackIndex, int(MainPattern % pattern_count));
+}
+
+bool Context::PickAlone(unsigned TrackIndex, unsigned PatternIndex) {
+    if (!StackedPatternCount(project.tracks[TrackIndex % track_count].StackedPatterns)) return pick(TrackIndex, PatternIndex);
+    return PickStack(TrackIndex, PatternIndex, {}, true);
 }
 
 void Context::track_off(unsigned t) {
@@ -84,7 +105,9 @@ void Context::launch_scene(unsigned scene, bool quiet) {
             pattern.length = length; pattern.free = free_now;
             sync_pattern(t, unsigned(target));
         }
-        launch(t, unsigned(target));
+        const PatternStack& Kept = project.tracks[t].SceneStacks[scene]; // stacked patterns: those the sequence keeps, all from the top
+        if (StackedPatternCount(Kept) || StackedPatternCount(project.tracks[t].StackedPatterns)) LaunchStack(t, unsigned(target), Kept, true);
+        else launch(t, unsigned(target));
         count += !pattern.empty();
     }
     const auto& s = project.scenes[scene];
@@ -148,6 +171,7 @@ static SceneState scene_state(const Project& project, unsigned scene) {
     state.scene = project.scenes[state.index];
     for (unsigned t = 0; t < track_count; ++t) {
         state.kept[t] = project.tracks[t].in_scene[state.index];
+        state.Stacks[t] = project.tracks[t].SceneStacks[state.index];
         if (scene_muted(project.tracks[t], state.index)) state.muted = uint16_t(state.muted | 1u << t);
     }
     return state;

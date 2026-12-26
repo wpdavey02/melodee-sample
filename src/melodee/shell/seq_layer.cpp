@@ -23,21 +23,86 @@ unsigned playing_pattern(Context& c) {
     return c.host.playing() ? unsigned(c.host.pattern_of(t)) % pattern_count : c.track().pattern % pattern_count;
 }
 
-// That pattern of the selected track, at the next bar while playing. An empty one starts as long as
-// the one playing, so a new idea fits what is there (Free while that one is: shell/free_length.h).
+// An empty pattern the selected track is about to play starts as long as the one playing, so a new idea fits what is
+// there (Free while that one is: shell/free_length.h).
+void FitEmptyPattern(Context& ShellContext, unsigned PatternIndex) {
+    const unsigned TrackIndex = ShellContext.ui.track % track_count, PlayingIndex = playing_pattern(ShellContext);
+    auto& Target = ShellContext.patterns.at[TrackIndex][PatternIndex];
+    const auto& Playing = ShellContext.patterns.at[TrackIndex][PlayingIndex];
+    const uint32_t Length = Playing.length;
+    const bool Free = Playing.is_free();
+    if (!Target.empty() || PatternIndex == PlayingIndex || !Length || (Target.length == Length && Target.free == Free)) return;
+    Target.length = Length;
+    Target.free = Free;
+    ShellContext.sync_pattern(TrackIndex, PatternIndex);
+}
+
+// "P1 + P4 + P7", as many as fit a notice.
+std::string StackText(unsigned MainPattern, const PatternStack& Stack) {
+    std::string Text = name_of(MainPattern);
+    unsigned Shown = 0;
+    for (auto Value : Stack) if (Value && Shown++ < 3) Text += " + " + name_of(Value - 1u);
+    if (Shown > 3) Text += " +" + std::to_string(Shown - 3);
+    return Text;
+}
+
+// A pattern that plays with others tapped: it is the one in hand (edited, recorded into), with nothing heard of it.
+bool TakeInHand(Context& ShellContext, unsigned PatternIndex) {
+    const unsigned TrackIndex = ShellContext.ui.track % track_count, MainPattern = ShellContext.track().pattern % pattern_count;
+    PatternStack Stack = ShellContext.track().StackedPatterns;
+    if (PatternIndex == MainPattern || !StackContains(Stack, PatternIndex) || ShellContext.track().off) return false;
+    RemoveFromStack(Stack, PatternIndex);
+    AddToStack(Stack, MainPattern);
+    ShellContext.PickStack(TrackIndex, PatternIndex, Stack, false);
+    ShellContext.ui.pattern_bank = uint8_t(PatternIndex / pattern_pads);
+    ShellContext.notice(name_of(PatternIndex) + " in hand");
+    return true;
+}
+
+// Whether the selected track can play patterns together; it says why not.
+bool CanStack(Context& ShellContext) {
+    const char* Reason = !ShellContext.track().used() ? "Track is empty" : ShellContext.track().is_audio() ? "Audio: one pattern at a time"
+                       : ShellContext.host.song_playing() ? "Not while the song plays" : ShellContext.deep(ShellContext.ui.track) ? "Deep freeze: one pattern" : nullptr;
+    if (Reason) ShellContext.notice(Reason);
+    return !Reason;
+}
+
+// STACK on (Seq + 16 Levels), a pattern tapped: it plays with the others from the next bar, or no more. The last one
+// left stays; the one in hand taken out, the first of the others is in hand.
+void ToggleStacked(Context& ShellContext, unsigned PatternIndex) {
+    if (!CanStack(ShellContext)) return;
+    const unsigned TrackIndex = ShellContext.ui.track % track_count;
+    PatternIndex %= pattern_count;
+    unsigned MainPattern = ShellContext.track().pattern % pattern_count;
+    PatternStack Stack = ShellContext.track().StackedPatterns;
+    RemoveFromStack(Stack, MainPattern); // a follow action came to one of them
+    if (ShellContext.track().off) { ShellContext.PickStack(TrackIndex, PatternIndex, {}, true); ShellContext.notice(name_of(PatternIndex)); return; } // off: it starts with that one
+    if (PatternIndex == MainPattern) {
+        if (!StackedPatternCount(Stack)) { ShellContext.notice(name_of(PatternIndex) + " plays alone"); return; }
+        MainPattern = Stack[0] - 1u;
+        RemoveFromStack(Stack, MainPattern);
+    } else if (StackContains(Stack, PatternIndex)) {
+        RemoveFromStack(Stack, PatternIndex);
+    } else {
+        if (!AddToStack(Stack, PatternIndex)) { ShellContext.notice(std::to_string(MaximumStackedPatterns + 1) + " patterns at most"); return; }
+        FitEmptyPattern(ShellContext, PatternIndex);
+    }
+    ShellContext.PickStack(TrackIndex, MainPattern, Stack, false);
+    ShellContext.notice(StackText(MainPattern, Stack) + (ShellContext.host.playing() ? ", next bar" : ""));
+}
+
+// That pattern of the selected track, at the next bar while playing.
 void launch_one(Context& c, unsigned pattern) {
     unsigned t = c.ui.track % track_count, now = playing_pattern(c);
     pattern %= pattern_count;
+    if (TakeInHand(c, pattern)) return;
     auto& target = c.patterns.at[t][pattern];
-    const auto& playing = c.patterns.at[t][now];
-    uint32_t length = playing.length;
-    bool free_now = playing.is_free();
-    if (target.empty() && pattern != now && length && (target.length != length || target.free != free_now)) {
-        target.length = length;
-        target.free = free_now;
-        c.sync_pattern(t, pattern);
-    }
-    const bool first = c.pick(t, pattern); // kept in the sequence in hand (model/scene_links.h)
+    FitEmptyPattern(c, pattern);
+    // Kept in the sequence in hand (model/scene_links.h). The one in hand again: the patterns stacked on it start over
+    // with it; another: in place of all of them.
+    const PatternStack Stack = c.track().StackedPatterns;
+    const bool Again = pattern == c.track().pattern % pattern_count && StackedPatternCount(Stack);
+    const bool first = Again ? c.PickStack(t, pattern, Stack, true) : c.PickAlone(t, pattern);
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
     bool waits = c.host.playing() && pattern != now;
     c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? ", next bar" : "") +
@@ -54,7 +119,15 @@ void new_take(Context& c) {
     for (unsigned n = 0; n < pattern_count && empty < 0; ++n)
         if (c.patterns.at[t][n].empty()) empty = int(n);
     if (empty < 0) { c.notice("No empty pattern left"); return; }
-    launch_one(c, unsigned(empty));
+    if (c.ui.StackPads && !c.track().off) { // STACK on: the take goes over what plays
+        if (!CanStack(c)) return;
+        PatternStack Stack = c.track().StackedPatterns;
+        RemoveFromStack(Stack, unsigned(empty)); // stacked already, with nothing in it yet
+        if (!AddToStack(Stack, c.track().pattern)) { c.notice(std::to_string(MaximumStackedPatterns + 1) + " patterns at most"); return; }
+        FitEmptyPattern(c, unsigned(empty));
+        c.PickStack(t, unsigned(empty), Stack, false);
+        c.ui.pattern_bank = uint8_t(unsigned(empty) / pattern_pads);
+    } else launch_one(c, unsigned(empty));
     if (c.ui.recording) return;
     if (c.host.playing()) c.seq_record();
     else c.ui.rec_armed = true;
@@ -106,7 +179,9 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
         if (ui.pattern_held < 0 || unsigned(ui.pattern_held) % pattern_pads != pad % pattern_pads) return false;
         pad = unsigned(ui.pattern_held);
         bool sequences = c.chain_lead == int(ui.track % track_count); // the chain in this hold is of sequences (Shift + pads)
-        if (!ui.pattern_copied && ui.seq_held && ui.chain_building && !sequences) { // seq-sheet2 B: after the first, a chain
+        if (!ui.pattern_copied && ui.StackPads) { // STACK on: the pads chain nothing
+            ToggleStacked(c, pad);
+        } else if (!ui.pattern_copied && ui.seq_held && ui.chain_building && !sequences) { // seq-sheet2 B: after the first, a chain
             c.chain_add(pad);
         } else if (!ui.pattern_copied) {
             launch_one(c, pad);
@@ -168,7 +243,7 @@ bool seq_button(Context& c, SurfaceButton button) {
         if (c.host.song_playing()) { c.notice("Not while the song plays"); return true; }
         const std::string seq = "SEQ " + std::to_string(c.project.scene % pattern_count + 1);
         if (c.track().off) {
-            c.pick(t, c.track().pattern % pattern_count);
+            c.PickStack(t, c.track().pattern % pattern_count, c.track().StackedPatterns, true);
             c.notice("T" + std::to_string(t + 1) + " on in " + seq);
         } else {
             c.pick_off(t);
@@ -184,6 +259,12 @@ bool seq_button(Context& c, SurfaceButton button) {
     case B::SampleRecord: // freeze plan F2c: the pattern pads freeze or thaw their patterns until Seq is let go
         if (ui.shift) return false; // Audio Recall, as printed
         if (!ui.seq_print) c.seq_print_start();
+        return true;
+    case B::SixteenLevels: // the pattern pads put patterns together, or launch one again
+        if (ui.shift) return false;
+        ui.StackPads = !ui.StackPads;
+        ui.chain_building = false;
+        c.notice(ui.StackPads ? "Stack on: pads add patterns" : "Stack off");
         return true;
     case B::WheelPush:
         ui.bpm_tenths = !ui.bpm_tenths;

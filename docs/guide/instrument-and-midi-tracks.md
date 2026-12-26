@@ -271,9 +271,10 @@ the scale and **K3** the pad layout.
 ![Keys](../images/screens/keys.png)
 
 - **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic, Chords,
-  16 Levels, Drums or Prog). Drums lays the pads out as a kit's; see
+  16 Levels, Drums, Prog or Major Pairs). Drums lays the pads out as a kit's; see
   [Drum machine plug-ins](plug-ins.md#drum-machine-plug-ins). Prog plays
-  chord progressions; see [Chord progressions](#chord-progressions).
+  chord progressions; see [Chord progressions](#chord-progressions). Major
+  Pairs plays the major scale of the root; see [Major Pairs](#major-pairs).
 - **−** / **+**: octave.
 - **SHIFT** + **K3**: transpose the pads −12 to +12 semitones.
 - Encoder push: open Edit.
@@ -281,6 +282,24 @@ the scale and **K3** the pad layout.
 The key and scale belong to the project. The layout belongs to each track.
 To play the scale on a MIDI keyboard's white keys, see
 [Play the scale on the white keys](midi-and-sync.md#play-the-scale-on-the-white-keys).
+
+### Major Pairs
+
+The **Major Pairs** layout plays the major scale of the root (**K1**) over
+two octaves, whatever scale **K2** shows. The scale goes up the left half of
+the pads two notes at a time, then up the right half from the octave:
+
+| | | | |
+| --- | --- | --- | --- |
+| 7th | Octave | 7th + 1 oct | Octave + 1 oct |
+| 5th | 6th | 5th + 1 oct | 6th + 1 oct |
+| 3rd | 4th | 3rd + 1 oct | 4th + 1 oct |
+| **Root** | 2nd | Octave | 2nd + 1 oct |
+
+The octave above the root is on two pads: the top of the left half and the
+bottom of the right half. All root pads are in the track's colour.
+
+![Major Pairs](../images/screens/keysmajorpairs.png)
 
 ## Chord progressions
 
@@ -324,7 +343,7 @@ subfolders up to four deep (for example a folder for each genre):
 
 ### Make your own chords
 
-1. On **Keys**, set **K3** to Scale, Chromatic or Chords.
+1. On **Keys**, set **K3** to Scale, Chromatic, Chords or Major Pairs.
 2. Hold the pads of the chord. **B2** shows **STORE**.
 3. Press **B2**. The layout changes to **Prog**. Empty pads are outlined.
 4. Press the pad for the chord. To cancel, press **B1** (**BACK**).

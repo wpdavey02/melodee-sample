@@ -378,7 +378,7 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
         c.notice("Track " + std::to_string(job.index + 1));
         break;
     case K::Pattern:
-        c.pick(c.ui.track % track_count, job.index);
+        c.PickAlone(c.ui.track % track_count, job.index);
         c.notice("Pattern " + print_pattern_name(job.index));
         break;
     case K::Scene:

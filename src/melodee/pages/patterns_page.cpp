@@ -52,8 +52,17 @@ void draw_cell(Paint& p, const Snapshot& s, unsigned k) {
     unsigned live = s.playing ? s.playing_patterns[t] : track.pattern;
     bool playing = notes && n == live && !track.off && (!s.playing || s.positions[t] >= 0);
     bool queued = track.used() && s.playing && n == track.pattern && n != live;
+    // Stacked patterns (model/PatternStack.h): one that plays with the pattern in hand, and one that comes or goes on the bar.
+    const bool Wanted = track.used() && !track.off && n != track.pattern && StackContains(track.StackedPatterns, n);
+    const bool Sounding = s.playing && s.positions[t] >= 0 && n != live && StackContains(s.PlayingStacks[t], n);
+    const bool Stacked = !playing && !queued && (Wanted || Sounding), StackWaits = Stacked && s.playing && Wanted != Sounding;
     juce::Colour ink = notes ? colour::text : colour::dim;
-    if (playing) {
+    if (Stacked) {
+        const bool Bright = !StackWaits || (s.now / 150) % 2;
+        p.fill(x, y, cell_w, cell_h, c.withAlpha(Bright ? 0.5f : 0.15f), 4);
+        p.ring(x + 0.75f, y + 0.75f, cell_w - 1.5f, cell_h - 1.5f, c, 4, 1.5f);
+        ink = colour::text;
+    } else if (playing) {
         p.fill(x, y, cell_w, cell_h, c, 4);
         ink = colour::bg;
     } else if (queued) {
@@ -69,6 +78,8 @@ void draw_cell(Paint& p, const Snapshot& s, unsigned k) {
     auto style = plain(ink, type::small, Weight::Bold);
     p.text(number, x + 5, y + 3, 24, 13, style);
     if (playing) icon(p, direction_icon(track), x + cell_w - 12, y + 4, 8, colour::bg, 1.4f);
+    else if (Stacked && !StackWaits) icon(p, Icon::Plus, x + cell_w - 12, y + 4, 8, colour::text, 1.4f);
+    else if (Stacked) p.text(Wanted ? "NEXT" : "OUT", x + cell_w - 34, y + 3, 30, 13, plain(c, type::small, Weight::Bold), juce::Justification::centredRight);
     else if (queued) p.text("NEXT", x + cell_w - 34, y + 3, 30, 13, plain(c, type::small, Weight::Bold), juce::Justification::centredRight);
     else if (notes && sketch.follows) icon(p, Icon::ArrowRight, x + cell_w - 12, y + 4, 8, colour::sec, 1.4f); // a follow action
     if (notes && sketch.follows && playing) icon(p, Icon::ArrowRight, x + cell_w - 22, y + 4, 8, colour::bg, 1.4f);
@@ -110,7 +121,8 @@ void draw_tracks(Paint& p, const Snapshot& s, unsigned first) {
             continue;
         }
         icon(p, direction_icon(track), list_x + 21, cy - 3.5f, 7, c, 1.2f); // its direction: forward, REV, RND
-        float nw = p.text(juce::String(live + 1), list_x + 31, y, 22, rh, plain(colour::text, type::small, Weight::SemiBold));
+        const unsigned Together = StackedPatternCount(s.playing ? s.PlayingStacks[t] : track.StackedPatterns); // and how many play with it
+        float nw = p.text(juce::String(live + 1) + (Together ? "+" + juce::String(Together) : juce::String()), list_x + 31, y, 22, rh, plain(colour::text, type::small, Weight::SemiBold));
         float after = list_x + 33 + nw;
         if (track.speed != speed_normal) // its speed when not x1 (Shift + K3)
             after += 2 + p.text(juce::String::fromUTF8(speed_name(track.speed)), after, y, 40, rh, plain(colour::sec, type::small, Weight::SemiBold));

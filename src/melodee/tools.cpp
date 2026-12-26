@@ -1328,6 +1328,19 @@ const Preview previews[] {
          preview_links(s); s.project.scene = 1;
          s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
      }},
+    {"patternsstack", [](Shell&, Snapshot& s) { // Seq + 16 Levels, track 3: P1 in hand with P2 and P5, P6 from the next bar
+         s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; s.ui.StackPads = true;
+         for (unsigned TrackIndex = 0; TrackIndex < 8; ++TrackIndex) { s.playing_patterns[TrackIndex] = s.project.tracks[TrackIndex].pattern = 0; s.positions[TrackIndex] = int((4 + TrackIndex) * sixteenth_ticks); }
+         preview_links(s); s.project.scene = 0;
+         for (unsigned PatternIndex : {1u, 4u}) AddToStack(s.PlayingStacks[2], PatternIndex);
+         s.project.tracks[2].StackedPatterns = s.PlayingStacks[2];
+         AddToStack(s.project.tracks[2].StackedPatterns, 5);
+         for (unsigned PatternIndex : {0u, 1u, 4u, 5u}) s.sketches[2][PatternIndex].notes = true;
+     }},
+    {"keysmajorpairs", [](Shell&, Snapshot& s) { // the Major Pairs layout in C, pad 3 held
+         s.ui.page = PageId::Keys; s.playing = true; s.ui.held_pads = 1u << 2; s.project.root = 0;
+         auto& Instrument = s.project.tracks[0]; Instrument.layout = PadLayout::MajorPairs; Instrument.octave = 3;
+     }},
     {"plugins", [](Shell&, Snapshot& s) { // the picker for track 3's instrument: folders, plug-ins, one for Windows only
          s.ui.page = PageId::Plugins; s.ui.track = 2; s.ui.plugin_target = UiState::PluginTarget::Instrument;
          plugin_listing(s); s.ui.plugins_cursor = 3;

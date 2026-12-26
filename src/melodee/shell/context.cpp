@@ -1158,7 +1158,7 @@ void Context::apply(const Binding& b, int value) {
     case Kind::NewPort: ui.new_port = uint8_t(value); break;
     case Kind::NewChannel: ui.new_channel = uint8_t(value); break;
     case Kind::TrackPick: select_track(unsigned(value)); break;
-    case Kind::TrackPattern: pick(ui.track, unsigned(value)); break;
+    case Kind::TrackPattern: PickAlone(ui.track, unsigned(value)); break;
     // The Looper (docs/LOOPER.md, shell/looper_jobs.cpp).
     case Kind::LoopPick: ui.loop = uint8_t(value % loop_tracks); break;
     case Kind::LoopLength: looper_do(*this, looper::Do::Length, ui.loop, looper::lengths[size_t(value) % looper::lengths.size()]); break;
@@ -1557,15 +1557,20 @@ void Context::clear_lane(int lane) {
     notice(what);
 }
 
+void Context::PrepareLaunch(unsigned TrackIndex, unsigned PatternIndex) {
+    auto& Launched = project.tracks[TrackIndex % track_count];
+    if (!chaining) { // a pattern launched by hand: the chain ends
+        Launched.chain_count = 0; chain_queued[TrackIndex % track_count] = false;
+        if (chain_lead == int(TrackIndex % track_count)) chain_lead = -1;
+    }
+    Launched.pattern = uint8_t(PatternIndex % pattern_count);
+    Launched.off = false; // a launch ends off (sequence links)
+    ui.lead_pattern = Launched.pattern; // BPM per pattern: the one launched last leads
+}
+
 void Context::launch(unsigned t, unsigned p) {
     auto& tr = project.tracks[t % track_count];
-    if (!chaining) { // a pattern launched by hand: the chain ends
-        tr.chain_count = 0; chain_queued[t % track_count] = false;
-        if (chain_lead == int(t % track_count)) chain_lead = -1;
-    }
-    tr.pattern = uint8_t(p % pattern_count);
-    tr.off = false; // a launch ends off (sequence links)
-    ui.lead_pattern = tr.pattern; // BPM per pattern: the one launched last leads
+    PrepareLaunch(t, p);
     send({Type::Pattern, uint8_t(t), 0, 0, int16_t(tr.pattern)});
     if (ui.recording && host.song_playing()) record_launch(t % track_count, tr.pattern);
 }
@@ -1868,6 +1873,7 @@ void Context::apply_edit(const Edit& e, bool after) {
         project.scenes[m->index % pattern_count] = m->scene;
         for (unsigned t = 0; t < track_count; ++t) {
             project.tracks[t].in_scene[m->index % pattern_count] = m->kept[t];
+            project.tracks[t].SceneStacks[m->index % pattern_count] = m->Stacks[t];
             set_scene_muted(project.tracks[t], m->index, m->muted >> t & 1);
         }
     }

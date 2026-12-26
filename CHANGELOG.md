@@ -2,6 +2,13 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## Unreleased
+
+### New
+
+- **Stack patterns.** A track plays up to eight patterns at the same time in one sequence, each looping at its own length. Hold **SEQ** and press **16 LEVELS**, then press pattern pads to add them or take them out. Sequences keep the stack. See [Stack patterns](docs/guide/sequencing.md#stack-patterns).
+- **Major Pairs pad layout.** On Keys, **K3** has **Major Pairs**: the major scale of the root over two octaves, up the left half of the pads and on up the right half. See [Major Pairs](docs/guide/instrument-and-midi-tracks.md#major-pairs).
+
 ## 0.10.4 (2026-11-28)
 
 ### Changed: read this first

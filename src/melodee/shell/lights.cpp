@@ -686,7 +686,9 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     : editor ? ui.edit_loop
                     : track.engine == EngineKind::Sampler && track.pads[track.last_pad % sampler_pads].loop)); // the song's brace on Song, the editor's loop, else the last pad loops; the Looper
     // 16 Levels: lit while the pads play levels (a kit pad or a synth's last note on all sixteen, or a synth's Levels layout).
-    on(B::SixteenLevels, track.levels || (track.engine != EngineKind::Sampler && track.layout == PadLayout::Levels));
+    // Seq held or Patterns: whether the pattern pads stack (Seq + 16 Levels).
+    if (ui.seq_held || ui.page == PageId::Patterns) on(B::SixteenLevels, ui.StackPads);
+    else on(B::SixteenLevels, track.levels || (track.engine != EngineKind::Sampler && track.layout == PadLayout::Levels));
     on(B::Play, playing);
     on(B::Stop, false);
     // Seq Record: bright while recording, flashing while armed (Play starts the take) or counting in.

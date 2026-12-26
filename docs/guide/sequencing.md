@@ -145,6 +145,8 @@ on Patterns:
 - **B1**–**B3** open Sequences, Roll and Motion.
 - **PAD BANK** steps the bank A–H (**SHIFT**: back).
 - **SEQ RECORD** starts a new take in the track's next empty pattern.
+- **16 LEVELS** turns **STACK** on or off: the pads then add patterns to
+  the ones playing. See [Stack patterns](#stack-patterns).
 - **SAMPLE RECORD** freezes or thaws patterns. See
   [Freeze a track](tracks.md#freeze-a-track).
 
@@ -156,6 +158,42 @@ shows a track that is not on the pattern the sequence in hand keeps for it.
 **NOW** shows **OFF** for a track that is off.
 
 ![SEQ held: the sheet](../images/screens/seqchain.png)
+
+## Stack patterns
+
+A track can play up to eight patterns at the same time in one sequence: for
+example, a kick on one pattern, hats on another and a fill on a third.
+
+1. Hold **SEQ** and press **16 LEVELS**. The pads chip shows **STACK**.
+2. Press a pattern pad, on Patterns or with **SEQ** held. The pattern plays
+   with the ones that play already, from the next bar (at once when stopped).
+3. Press the pad again to take the pattern out, from the next bar.
+4. Hold **SEQ** and press **16 LEVELS** again when you are done. The patterns
+   play on together.
+
+Each pattern loops at its own length, so a 3-step pattern moves against a
+one-bar pattern.
+
+![Stacked patterns](../images/screens/patternsstack.png)
+
+- One pattern of the stack is **in hand**: Roll, Step Edit, Motion, **K1**
+  to **K3** and recording work on it. It has the full colour. The others have
+  a ring and a **+**. The track list shows how many play with it (**1+2**).
+- With **STACK** off, press a pattern of the stack to take it in hand.
+  Playback does not change. Press any other pattern to play that one alone.
+  Press the one in hand again to start all of them from the top.
+- To record on top of what plays: with **STACK** on, hold **SEQ** and press
+  **SEQ RECORD**. The take goes into the next empty pattern and the others
+  play on.
+- The sequence in hand keeps the stack. Launching the sequence starts all of
+  its patterns from the top. A copy of the sequence gets copies of all of
+  them.
+- The follow action, the chain, the Pad FX kept with a pattern and a MIDI
+  track's program are those of the pattern in hand. Stacking ends a chain.
+- If two patterns move the same control with Motion, the last move wins.
+- Song plays one pattern for each clip, and an export writes one pattern for
+  each track: the one in hand. Resample records all of them.
+- Audio tracks and deep-frozen tracks play one pattern at a time.
 
 ## Record
 

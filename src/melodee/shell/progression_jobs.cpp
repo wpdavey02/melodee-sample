@@ -158,7 +158,7 @@ void prog_save(Context& c, unsigned pad, unsigned index) {
 bool prog_can_store(const Context& c) {
     const auto& t = c.project.tracks[c.ui.track % track_count];
     if (c.ui.prog_storing || !t.used() || t.engine == EngineKind::Sampler || t.levels) return false;
-    if (t.layout != PadLayout::Scale && t.layout != PadLayout::Chromatic && t.layout != PadLayout::Chords) return false;
+    if (t.layout != PadLayout::Scale && t.layout != PadLayout::Chromatic && t.layout != PadLayout::Chords && t.layout != PadLayout::MajorPairs) return false;
     return c.ui.held_pads != 0;
 }
 
@@ -185,7 +185,8 @@ void prog_store_back(Context& c) {
     auto& ui = c.ui;
     if (!ui.prog_storing) return;
     ui.prog_storing = false;
-    c.track().layout = PadLayout(std::min<unsigned>(ui.prog_store_from, unsigned(PadLayout::Prog) - 1));
+    const auto Before = PadLayout(ui.prog_store_from);
+    c.track().layout = Before < PadLayout::Count && Before != PadLayout::Prog ? Before : PadLayout::Scale;
 }
 
 bool prog_store_pad(Context& c, unsigned pad) {

@@ -43,7 +43,7 @@ ui::SoftKeys keys_of(const Snapshot& s) {
     auto c = colour_of(s);
     if (s.ui.prog_storing) return {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
     const auto& t = s.track();
-    bool notes = t.layout == PadLayout::Scale || t.layout == PadLayout::Chromatic || t.layout == PadLayout::Chords;
+    bool notes = t.layout == PadLayout::Scale || t.layout == PadLayout::Chromatic || t.layout == PadLayout::Chords || t.layout == PadLayout::MajorPairs;
     if (s.ui.held_pads && notes && t.used() && t.engine != EngineKind::Sampler && !t.levels) return {{"", "STORE", ""}, -1, c};
     return sound_keys(s);
 }
@@ -148,7 +148,7 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill(juce::String("BANK ") + juce::String::charToString(juce::juce_wchar('A' + drum_bank(track)))));
     } else { // the key the pads play in: the root and the scale (or Chromatic, or 16 Levels' note)
         juce::String key = track.layout == PadLayout::Levels ? juce::String(note_name(track.last_note)) + " LEVELS"
-                         : juce::String(note_letter(s.project.root)) + " " + (track.layout == PadLayout::Chromatic ? juce::String("Chromatic")
+                         : juce::String(note_letter(s.project.root)) + " " + (track.layout == PadLayout::Chromatic ? juce::String("Chromatic") : track.layout == PadLayout::MajorPairs ? juce::String("Major")
                                                                                                                     : juce::String(scales()[s.project.scale % scales().size()].name));
         h.left.push_back(chip(key, c));
         juce::String octave = "OCT " + juce::String(track.octave);
@@ -184,7 +184,7 @@ void draw(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, ch, held ? colour::text : note.root ? c : colour::surf, 3);
         auto fg = held || note.root ? colour::bg : colour::text;
         p.text(note_name(note.key), x + 7, y, w - 30, ch, plain(fg, type::list, Weight::SemiBold));
-        int degree = track.layout == PadLayout::Chromatic ? 0 : degree_of(note.key);
+        int degree = track.layout == PadLayout::Chromatic ? 0 : track.layout == PadLayout::MajorPairs ? int(MajorPairsStep(pad) % MajorScaleSteps) + 1 : degree_of(note.key);
         if (degree) p.text(juce::String(degree), x + w - 27, y + 3, 20, 14, plain(held || note.root ? colour::bg.withAlpha(0.7f) : colour::dim, type::small, Weight::SemiBold),
                            juce::Justification::centredRight);
     }

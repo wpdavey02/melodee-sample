@@ -242,6 +242,7 @@ void Context::autosample_landed(const AutoSampleResult& r) {
     made.mix = source.mix;
     made.mix.mute = false; made.mix.solo = false;
     made.pattern = source.pattern;
+    made.StackedPatterns = source.StackedPatterns;
     made.speed = source.speed;
     made.chain = source.chain; made.chain_count = source.chain_count; made.chain_at = source.chain_at;
     made.midi_channel = 0; // the plug-in track keeps its MIDI channel

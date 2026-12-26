@@ -980,6 +980,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
     for (unsigned t = 0; t < track_count; ++t) {
         out.positions[t] = host.position_of(t);
         out.playing_patterns[t] = uint8_t(host.pattern_of(t));
+        out.PlayingStacks[t] = host.StackedPatternsOf(t);
     }
     out.position = unsigned(std::max(out.positions[ui_.track], 0));
     out.pass = host.pass_of(ui_.track);

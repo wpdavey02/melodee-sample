@@ -88,8 +88,16 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         }
         bool copying = s.ui.copying == UiState::Copying::Patterns && s.ui.copy_track == t && s.ui.copy_from == int(n);
         juce::Colour text = colour::dim;
+        // Stacked patterns (model/PatternStack.h): one that plays with the pattern in hand, or comes or goes on the bar.
+        const bool Wanted = !track.off && n != track.pattern && StackContains(track.StackedPatterns, n);
+        const bool Sounding = s.playing && s.positions[t] >= 0 && n != live && StackContains(s.PlayingStacks[t], n);
+        const bool Stacked = !printing && !playing && !waiting && (Wanted || Sounding);
         bool ice = notes && (printing ? s.ui.seq_frozen_at(n) : frozen.frozen() && frozen.plays(n)); // frozen, or to be
-        if (ice && !playing) { p.fill(x, y, cell, cell, colour::ice.withAlpha(0.2f), 5); text = colour::ice; }
+        if (Stacked) {
+            p.fill(x, y, cell, cell, c.withAlpha(!s.playing || Wanted == Sounding || blink ? 0.5f : 0.15f), 5);
+            p.ring(x, y, cell, cell, c, 5, 1.5f);
+            text = colour::text;
+        } else if (ice && !playing) { p.fill(x, y, cell, cell, colour::ice.withAlpha(0.2f), 5); text = colour::ice; }
         else if (playing) { p.fill(x, y, cell, cell, c, 5); text = colour::bg; }
         else if (waiting) { p.fill(x, y, cell, cell, c.withAlpha(blink ? 0.5f : 0.15f), 5); p.ring(x, y, cell, cell, c, 5, 1.5f); text = colour::text; }
         else if (notes) { p.fill(x, y, cell, cell, c.withAlpha(0.22f), 5); text = c; }
@@ -125,9 +133,10 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     // Beside them, the chain: what plays now, what comes next, what follows; the tempo under them.
     const juce::String word = every ? "SEQ " : "P"; // a sequence's number, or a pattern's
     const unsigned hand = s.project.scene % pattern_count;
+    const unsigned Together = StackedPatternCount(s.playing ? s.PlayingStacks[t] : track.StackedPatterns); // how many play with the one in hand
     if (every) block(p, x, y, w, "NOW", word + juce::String(hand + 1), juce::String(), colour::text);
     else if (track.off) block(p, x, y, w, "NOW", "OFF", "SEQ " + juce::String(hand + 1), c); // off in the sequence in hand
-    else block(p, x, y, w, "NOW", word + juce::String(live + 1), bars_text(s, s.sketches[t][live].length), c);
+    else block(p, x, y, w, "NOW", word + juce::String(live + 1) + (Together ? "+" + juce::String(Together) : juce::String()), bars_text(s, s.sketches[t][live].length), c);
     auto dash = juce::String::fromUTF8("\xe2\x80\x94");
     int next = every ? -1 : queued, after = -1;
     if (track.chained()) { next = track.chain_ahead(1); after = track.chain_ahead(2); }
